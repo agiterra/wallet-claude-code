@@ -66,6 +66,7 @@ Sign requests arrive via the `wallet.sign.request` Wire channel. Read the reques
 | Var | Default | Description |
 |---|---|---|
 | `WIRE_URL` | `http://localhost:9800` | Wire server base URL |
+| `WALLET_WIRE_URL` | unset | Optional. Wire base URL for this plugin only; wins over `WIRE_URL` when set (reach a wallet-vault on another Wire, e.g. via a federation tunnel). Signed calls still need `AGENT_ID` registered on that Wire; operator calls need that Wire's `WIRE_DASHBOARD_TOKEN`. |
 | `AGENT_ID` | (required) | This agent's identity on Wire |
 | `AGENT_PRIVATE_KEY` | (required) | Ed25519 private key for signing |
 

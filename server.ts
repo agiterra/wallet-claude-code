@@ -79,6 +79,15 @@ async function getPrivateKey(): Promise<CryptoKey> {
   return privateKey;
 }
 
+// The Wire this plugin talks to. WALLET_WIRE_URL, when set, wins over the
+// session-wide WIRE_URL: it lets one agent reach a wallet-vault on another
+// Wire (for example through a federation tunnel) while its own Wire, IPC and
+// channel plugins keep WIRE_URL. Unset or empty, nothing changes.
+function wireUrl(): string {
+  const override = process.env.WALLET_WIRE_URL?.trim();
+  return (override ? override : requireEnv("WIRE_URL")).replace(/\/$/, "");
+}
+
 function operatorToken(): string {
   const t = process.env.WIRE_DASHBOARD_TOKEN;
   if (!t) {
@@ -107,7 +116,7 @@ async function jwtHeaders(body: string): Promise<Record<string, string>> {
 // the caller passes the request's ENVELOPE source (the vault id that published
 // the sign.request); for create/tab-claim it names the target instance.
 async function publishDirected(topic: string, payload: unknown, dest: string = WALLET_VAULT_DEST): Promise<{ seq: number }> {
-  const url = requireEnv("WIRE_URL").replace(/\/$/, "");
+  const url = wireUrl();
   const body = JSON.stringify(payload);
   const endpoint = `${url}/webhooks/${dest}/${topic}`;
 
@@ -145,7 +154,7 @@ async function publishDirected(topic: string, payload: unknown, dest: string = W
 // legacy `wallets` blob first, per-key `wallet:<addr>` entries winning
 // per address (see @agiterra/wallet-tools/directory for the convention).
 async function readDirectory(vaultId: string = WALLET_VAULT_NAMESPACE): Promise<WalletDirectory> {
-  const url = requireEnv("WIRE_URL").replace(/\/$/, "");
+  const url = wireUrl();
   const res = await fetch(`${url}/plugin_settings/${vaultId}`);
   if (res.status === 404) return {};
   if (!res.ok) {
@@ -160,7 +169,7 @@ async function readDirectory(vaultId: string = WALLET_VAULT_NAMESPACE): Promise<
 // creates (ENG-3313). Editing a legacy-blob wallet through here
 // migrates it: the per-key copy shadows the stale blob entry on read.
 async function writeWalletAsOperator(address: string, meta: WalletMeta, vaultId: string = WALLET_VAULT_NAMESPACE): Promise<void> {
-  const url = requireEnv("WIRE_URL").replace(/\/$/, "");
+  const url = wireUrl();
   const token = operatorToken();
   const body = JSON.stringify({ value: meta });
   const res = await fetch(`${url}/plugin_settings/${vaultId}/${encodeURIComponent(walletSettingKey(address))}?token=${encodeURIComponent(token)}`, {
@@ -179,7 +188,7 @@ async function writeWalletAsOperator(address: string, meta: WalletMeta, vaultId:
 // plugin_settings under tab_claim:<tab_id>, and DELETEs it on release. The
 // namespace GET is public, so polling needs no auth.
 async function readTabClaimStatus(vaultId: string, tabId: string): Promise<WalletTabClaimStatus | null> {
-  const url = requireEnv("WIRE_URL").replace(/\/$/, "");
+  const url = wireUrl();
   const res = await fetch(`${url}/plugin_settings/${vaultId}`);
   if (!res.ok) {
     throw new Error(`plugin_settings GET failed (${res.status}): ${await res.text().catch(() => "")}`);
